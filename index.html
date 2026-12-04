@@ -1,0 +1,196 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Zagazig Study Area Map</title>
+    <meta charset="utf-8">
+
+    <link rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+
+    <style>
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+        }
+
+        h2 {
+            text-align: center;
+        }
+
+        #map {
+            width: 100%;
+            height: 750px;
+        }
+
+        .legend {
+            background: white;
+            padding: 12px;
+            line-height: 25px;
+            border-radius: 5px;
+        }
+
+        .north {
+            background: white;
+            padding: 8px;
+            text-align: center;
+            font-weight: bold;
+            font-size: 20px;
+        }
+    </style>
+</head>
+
+<body>
+
+<h2>Zagazig Study Area Map</h2>
+<div id="map"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+
+    // 1. Create map
+    const map = L.map('map');
+
+    // 2. Create custom panes to control layer order
+    map.createPane('roadsPane');
+    map.getPane('roadsPane').style.zIndex = 450;
+
+    map.createPane('poiPane');
+    map.getPane('poiPane').style.zIndex = 650;
+
+    // 3. Background map
+    L.tileLayer(
+        'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+        {
+            maxZoom: 19,
+            attribution: '&copy; OpenStreetMap contributors'
+        }
+    ).addTo(map);
+
+    // 4. Study Area Boundary
+    fetch('data/zagazig_boundr_FeaturesToJSO1.geojson')
+    .then(response => response.json())
+    .then(data => {
+
+        const boundary = L.geoJSON(data, {
+            style: {
+                color: '#B44B32',
+                weight: 3,
+                fillOpacity: 0.04
+            }
+        }).addTo(map);
+
+        map.fitBounds(boundary.getBounds());
+
+    });
+
+    // 5. Roads
+    fetch('data/Zagazig_Roads__FeaturesToJSO.geojson')
+    .then(response => response.json())
+    .then(data => {
+
+        L.geoJSON(data, {
+
+            pane: 'roadsPane',
+
+            style: function(feature) {
+
+                const type =
+                    feature.properties.fclass ||
+                    feature.properties.highway ||
+                    '';
+
+                if (['primary', 'trunk', 'motorway'].includes(type)) {
+                    return {
+                        color: '#C45A32',
+                        weight: 3
+                    };
+                }
+
+                if (['secondary', 'tertiary'].includes(type)) {
+                    return {
+                        color: '#E0A33B',
+                        weight: 2
+                    };
+                }
+
+                return {
+                    color: '#777777',
+                    weight: 1.2
+                };
+            }
+
+        }).addTo(map);
+
+    });
+
+    // 6. POIs - Always on top
+    fetch('data/Zagazig_pois_C_FeaturesToJSO1.geojson')
+    .then(response => response.json())
+    .then(data => {
+
+        const poiLayer = L.geoJSON(data, {
+
+            pane: 'poiPane',
+
+            pointToLayer: function(feature, latlng) {
+
+                return L.circleMarker(latlng, {
+                    radius: 5,
+                    color: '#FFFFFF',
+                    weight: 1.5,
+                    fillColor: '#1565C0',
+                    fillOpacity: 1
+                });
+
+            }
+
+        }).addTo(map);
+
+    });
+
+    // 7. Scale bar
+    L.control.scale({
+        metric: true,
+        imperial: false
+    }).addTo(map);
+
+    // 8. North arrow
+    const north = L.control({position: 'topright'});
+
+    north.onAdd = function() {
+
+        const div = L.DomUtil.create('div', 'north');
+        div.innerHTML = 'N<br>▲';
+
+        return div;
+    };
+
+    north.addTo(map);
+
+    // 9. Legend
+    const legend = L.control({position: 'bottomright'});
+
+    legend.onAdd = function() {
+
+        const div = L.DomUtil.create('div', 'legend');
+
+        div.innerHTML = `
+            <b>Legend</b><br>
+            <span style="color:#B44B32">━━</span> Study Boundary<br>
+            <span style="color:#C45A32">━━</span> Main Roads<br>
+            <span style="color:#E0A33B">━━</span> Secondary Roads<br>
+            <span style="color:#777777">━━</span> Local Roads<br>
+            <span style="color:#315C85">●</span> Important Places
+        `;
+
+        return div;
+    };
+
+    legend.addTo(map);
+
+</script>
+
+</body>
+</html>
